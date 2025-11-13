@@ -1,13 +1,12 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
-import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { get } from 'node_modules/axios/index.cjs';
+import { authAPI } from '@/api/auth';
+import { userAPI } from '@/api';
 
-// Replace with your backend URL or provide via env/config
-const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:5001';
+// JWT Key for storage
 const JWT_KEY = 'user_jwt';
 
 type User = { email?: string; name?: string; role?: string } | null;
@@ -38,6 +37,7 @@ const isSecureStoreAvailable = async (): Promise<boolean> => {
     return false;
   }
 };
+
 export const useAuth = () => {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
@@ -48,6 +48,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User>(null);
   const [jwt, setJwt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
   const getToken = async (): Promise<string | null> => {
     if (await isSecureStoreAvailable()) {
       return await SecureStore.getItemAsync(JWT_KEY);
@@ -55,22 +56,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return localStorage.getItem(JWT_KEY);
     }
   };
+
   useEffect(() => {
-    // initialize axios/browser behavior for expo auth
     WebBrowser.maybeCompleteAuthSession();
 
     const init = async () => {
       try {
-        // already login before(has jwt token)
         const token = await getToken();
         if (token) {
           setJwt(token);
-          axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-          // optionally fetch user info from backend
           try {
-            const resp = await axios.get(`${BACKEND_URL}/profile`);
+            const resp = await userAPI.getProfile();
             console.log(resp.data);
-            await setUser(resp.data || null);
+            setUser(resp.data || null);
           } catch (e) {
             console.warn('Failed to fetch user info', e);
           }
@@ -87,30 +85,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const persistToken = async (token: string | null) => {
     setJwt(token);
     if (token) {
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
       try {
         if (await isSecureStoreAvailable()) {
-          const res = await SecureStore.setItemAsync(JWT_KEY, token);
-          console.log(res);
-        } else localStorage.setItem(JWT_KEY, token);
+          await SecureStore.setItemAsync(JWT_KEY, token);
+        } else {
+          localStorage.setItem(JWT_KEY, token);
+        }
       } catch (e) {
-        console.warn('Error saving token to SecureStore', e);
+        console.warn('Error saving token', e);
       }
     } else {
-      delete axios.defaults.headers.common['Authorization'];
       try {
         await SecureStore.deleteItemAsync(JWT_KEY);
         localStorage.removeItem(JWT_KEY);
       } catch (e) {
-        console.warn('Error deleting token from SecureStore', e);
+        console.warn('Error deleting token', e);
       }
     }
   };
+
   const signIn = async (email: string, password: string) => {
     setLoading(true);
     try {
-      // Backend login with JWT
-      const resp = await axios.post(`${BACKEND_URL}/login`, { email, password });
+      const resp = await authAPI.login(email, password);
       const token = resp.data?.token;
       const userFromBackend = resp.data?.user;
       if (!token) throw new Error('No token returned from backend');
@@ -137,17 +134,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }) => {
     setLoading(true);
     try {
-      // Register on backend and receive JWT
-      const resp = await axios.post(`${BACKEND_URL}/auth/register`, {
-        name,
-        email,
-        password,
-        role,
-      });
+      const resp = await authAPI.register({ name, email, password, role });
       const token = resp.data?.token;
       if (!token) throw new Error('No token from register');
       await persistToken(token);
       setUser(resp.data?.user || { name, email, role });
+    } catch (err) {
+      console.error('Sign up error:', err);
+      throw err;
     } finally {
       setLoading(false);
     }
@@ -156,8 +150,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOut = async () => {
     setLoading(true);
     try {
+      await authAPI.logout();
       await persistToken(null);
       setUser(null);
+    } catch (err) {
+      console.error('Sign out error:', err);
+      throw err;
     } finally {
       setLoading(false);
     }
@@ -166,8 +164,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signInWithGoogle = async () => {
     setLoading(true);
     try {
-      // Google OAuth requires custom setup with your backend
-      // Implement OAuth flow through your backend endpoint
       throw new Error('Google OAuth not yet configured');
     } finally {
       setLoading(false);
@@ -185,13 +181,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       const idToken = (credential as any)?.identityToken;
       if (!idToken) throw new Error('No identityToken from Apple');
-      const resp = await axios.post(`${BACKEND_URL}/auth/oauth`, {
-        provider: 'apple',
-        id_token: idToken,
-      });
+      const resp = await authAPI.signInWithApple(idToken);
       const token = resp.data?.token;
       await persistToken(token);
       setUser(resp.data?.user || null);
+    } catch (err) {
+      console.error('Apple sign in error:', err);
+      throw err;
     } finally {
       setLoading(false);
     }

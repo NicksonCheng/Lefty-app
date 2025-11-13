@@ -3,18 +3,18 @@ import { StatusBar } from 'expo-status-bar';
 import './global.css';
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
 import Login from '@/screens/Login';
-import { ScreenContent } from 'components/ScreenContent';
+import HomeTabsScreen from '@/screens/HomeTabsScreen';
 
 const AppContent: React.FC = () => {
   const { user, loading } = useAuth();
 
-  if (loading) return null; // or a loading indicator
+  if (loading) return null;
 
   if (!user) {
     return <Login />;
   }
 
-  return <ScreenContent title="Home" path="App.tsx" />;
+  return <HomeTabsScreen />;
 };
 
 export default function App() {
