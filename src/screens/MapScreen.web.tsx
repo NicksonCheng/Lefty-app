@@ -6,13 +6,13 @@ import {
   TextInput,
   TouchableOpacity,
   Modal,
-  Pressable,
   ScrollView,
   Animated,
   Linking,
   Platform,
+  Pressable,
 } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import { MaterialIcons, Entypo } from '@expo/vector-icons';
 import { useAuth } from '../contexts/auth-context';
 import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
@@ -71,8 +71,7 @@ const classNames = {
   searchInput: 'flex-1 text-sm',
   filterButton: 'ml-2 bg-teal-500 p-2.5 rounded-lg',
   mapContainer: 'flex-1 min-h-[300px] relative',
-  locationButton: 'absolute top-5 right-5 z-[1000] bg-blue-600 px-4 py-2 rounded-full shadow-lg',
-  locationButtonText: 'text-white font-bold text-sm',
+  locationButton: 'absolute bottom-5 right-5 z-[1000] bg-white px-4 py-2 rounded-full shadow-lg',
   modalOverlay: 'flex-1 bg-black/40 justify-end',
   modalContent: 'bg-white max-h-[70%] rounded-t-xl p-4',
   modalTitle: 'text-lg font-bold mb-3',
@@ -136,9 +135,26 @@ function ReturnToLocationButton({ location }: { location: L.LatLng | null }) {
     <TouchableOpacity
       className={classNames.locationButton}
       onPress={() => map.flyTo(location, 16, { duration: 1.5 })}>
-      <Text className={classNames.locationButtonText}>我的位置</Text>
+      <Entypo name="direction" size={24} color="#888" />
     </TouchableOpacity>
   );
+}
+
+// Fly to `location` when it becomes available (used on initial load)
+function FlyToLocation({ location }: { location: L.LatLng | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (location && map) {
+      try {
+        map.setView([location.lat, location.lng], 16);
+      } catch (err) {
+        // fallback to flyTo if setView isn't available
+        if (map.flyTo) map.flyTo([location.lat, location.lng], 16, { duration: 0.8 });
+        console.warn('FlyToLocation fallback', err);
+      }
+    }
+  }, [location, map]);
+  return null;
 }
 
 const MapScreen: React.FC<MapScreenProps> = ({ onOpenSettings, onViewProduct }) => {
@@ -305,6 +321,7 @@ const MapScreen: React.FC<MapScreenProps> = ({ onOpenSettings, onViewProduct }) 
           ))}
 
           {/* 必須在 MapContainer 內 */}
+          <FlyToLocation location={currentLocation} />
           <LocationFinder onLocation={setCurrentLocation} />
           <ReturnToLocationButton location={currentLocation} />
         </MapContainer>
@@ -315,7 +332,58 @@ const MapScreen: React.FC<MapScreenProps> = ({ onOpenSettings, onViewProduct }) 
         <View className={classNames.modalOverlay}>
           <View className={classNames.modalContent}>
             <Text className={classNames.modalTitle}>篩選</Text>
-            <ScrollView>{/* ... 你的篩選 UI ... */}</ScrollView>
+            <ScrollView>
+              <Text className={classNames.sectionTitle}>折扣比例</Text>
+              <View className={classNames.row}>
+                {[10, 20, 30, 50].map((p) => (
+                  <Pressable
+                    key={p}
+                    className={`${classNames.chip} ${selectedDiscount === p ? classNames.chipActive : ''}`}
+                    onPress={() => setSelectedDiscount(selectedDiscount === p ? null : p)}>
+                    <Text
+                      className={
+                        selectedDiscount === p ? classNames.chipTextActive : classNames.chipText
+                      }>
+                      {p}%
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              <Text className={classNames.sectionTitle}>餐點類型</Text>
+              <View className={classNames.rowWrap}>
+                {foodTypes.map((t) => (
+                  <Pressable
+                    key={t}
+                    onPress={() => toggleType(t)}
+                    className={`${classNames.chip} ${selectedTypes.includes(t) ? classNames.chipActive : ''}`}>
+                    <Text
+                      className={
+                        selectedTypes.includes(t) ? classNames.chipTextActive : classNames.chipText
+                      }>
+                      {t}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              <Text className={classNames.sectionTitle}>距離</Text>
+              <View className={classNames.row}>
+                {[1, 3, 5, 10].map((d) => (
+                  <Pressable
+                    key={d}
+                    className={`${classNames.chip} ${selectedDistance === d ? classNames.chipActive : ''}`}
+                    onPress={() => setSelectedDistance(d)}>
+                    <Text
+                      className={
+                        selectedDistance === d ? classNames.chipTextActive : classNames.chipText
+                      }>
+                      {d} km
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </ScrollView>
             <View className={classNames.modalFooter}>
               <TouchableOpacity className={classNames.resetBtn} onPress={resetFilters}>
                 <Text className={classNames.resetText}>重設</Text>
@@ -330,13 +398,84 @@ const MapScreen: React.FC<MapScreenProps> = ({ onOpenSettings, onViewProduct }) 
         </View>
       </Modal>
 
-      {/* === 其他 Modal & Bottom Sheet（保持不變）=== */}
-      {/* ... 登出、Bottom Sheet ... */}
+      {/* Sign-out confirmation modal (web) - same behavior as native */}
+      <Modal visible={signOutConfirmOpen} animationType="fade" transparent>
+        <View className={classNames.confirmOverlay}>
+          <View className={classNames.confirmBox}>
+            <Text className={classNames.confirmTitle}>確定要登出嗎？</Text>
+            <View className={classNames.confirmRow}>
+              <TouchableOpacity
+                className={classNames.confirmCancel}
+                onPress={() => setSignOutConfirmOpen(false)}>
+                <Text className={classNames.confirmCancelText}>取消</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                className={classNames.confirmOk}
+                onPress={async () => {
+                  setSignOutConfirmOpen(false);
+                  try {
+                    await signOut();
+                  } catch (e) {
+                    console.warn('Sign out failed', e);
+                  }
+                }}>
+                <Text className={classNames.confirmOkText}>登出</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* === Bottom Sheet === */}
       {selectedStore && (
         <Animated.View
           style={{ transform: [{ translateY: sheetTranslateY }] }}
           className={classNames.sheetContainer}>
-          {/* ... */}
+          <View className={classNames.sheetHeader}>
+            <Text className={classNames.sheetTitle}>
+              {selectedStore.name} | ⭐{selectedStore.rating} | 距離 {selectedStore.distanceMeters}m
+            </Text>
+            <TouchableOpacity onPress={closeSheet}>
+              <MaterialIcons name="close" size={22} color="#333" />
+            </TouchableOpacity>
+          </View>
+          <ScrollView className={classNames.sheetBody}>
+            <Text className="mb-2 font-bold">剩餘餐點：</Text>
+            {selectedStore.items.map((it: any) => (
+              <View key={it.id} className={classNames.itemRow}>
+                <Text className={classNames.itemName}>
+                  {it.available ? '麵包' : '售完'} {it.name}
+                </Text>
+                <View className="items-end">
+                  <Text className={classNames.itemPrice}>NT${it.price}</Text>
+                  <Text className={classNames.itemOriginal}>原價 NT${it.original}</Text>
+                </View>
+              </View>
+            ))}
+          </ScrollView>
+          <View className={classNames.sheetFooter}>
+            <TouchableOpacity
+              className={classNames.detailsBtn}
+              onPress={() => {
+                const first = selectedStore.items[0];
+                if (first && onViewProduct) {
+                  onViewProduct(first.id);
+                  closeSheet();
+                }
+              }}>
+              <Text className={classNames.detailsText}>查看詳情</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              className={classNames.navigateBtn}
+              onPress={() =>
+                openNavigation(
+                  selectedStore.coordinate.latitude,
+                  selectedStore.coordinate.longitude
+                )
+              }>
+              <Text className={classNames.navigateText}>開啟導航</Text>
+            </TouchableOpacity>
+          </View>
         </Animated.View>
       )}
     </View>
