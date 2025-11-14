@@ -1,7 +1,20 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 
-const ProductScreen: React.FC = () => {
+const ProductScreen: React.FC<{ selectedProductId?: string | null }> = ({
+  selectedProductId = null,
+}) => {
+  if (selectedProductId) {
+    // Minimal product detail UI for when navigated from map
+    return (
+      <View style={styles.container}>
+        <Text style={styles.title}>商品詳情</Text>
+        <Text style={styles.subtitle}>顯示商品 ID: {selectedProductId}</Text>
+        {/* TODO: fetch and render real product details */}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <Text style={styles.title}>商品</Text>

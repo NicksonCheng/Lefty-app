@@ -8,23 +8,29 @@ import {
   Modal,
   Pressable,
   ScrollView,
+  Animated,
+  Linking,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/auth-context';
+import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 
 const foodTypes = ['全部', '飲料', '便當', '甜點', '麵食', '沙拉'];
 
 type MapScreenProps = {
   onOpenSettings?: () => void;
+  onViewProduct?: (productId: string) => void;
 };
 
-const MapScreen: React.FC<MapScreenProps> = ({ onOpenSettings }) => {
+const MapScreen: React.FC<MapScreenProps> = ({ onOpenSettings, onViewProduct }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
-  const [selectedDiscount, setSelectedDiscount] = useState<number | null>(null); // percent
+  const [selectedDiscount, setSelectedDiscount] = useState<number | null>(null);
   const [selectedTypes, setSelectedTypes] = useState<string[]>(['全部']);
-  const [selectedDistance, setSelectedDistance] = useState<number>(3); // km
+  const [selectedDistance, setSelectedDistance] = useState<number>(3);
+  const [selectedStore, setSelectedStore] = useState<any | null>(null);
+  const sheetAnim = useState(new Animated.Value(0))[0];
 
   const resetFilters = () => {
     setSelectedDiscount(null);
@@ -46,7 +52,49 @@ const MapScreen: React.FC<MapScreenProps> = ({ onOpenSettings }) => {
     if (next.length === 0) next = ['全部'];
     setSelectedTypes(next);
   };
+
   const { signOut } = useAuth();
+
+  // Sample store data
+  const stores = [
+    {
+      id: 's1',
+      name: '幸福麵包店',
+      rating: 4.5,
+      distanceMeters: 350,
+      coordinate: { latitude: 25.033, longitude: 121.5654 },
+      items: [
+        { id: 'p1', name: '綜合麵包袋', price: 50, original: 120, available: true },
+        { id: 'p2', name: '便當組合', price: 60, original: 130, available: true },
+      ],
+    },
+    {
+      id: 's2',
+      name: '小吃攤',
+      rating: 4.1,
+      distanceMeters: 420,
+      coordinate: { latitude: 25.0325, longitude: 121.567 },
+      items: [{ id: 'p3', name: '手工甜點', price: 40, original: 90, available: false }],
+    },
+  ];
+
+  const openSheet = (store: any) => {
+    setSelectedStore(store);
+    Animated.timing(sheetAnim, { toValue: 1, duration: 300, useNativeDriver: true }).start();
+  };
+
+  const closeSheet = () => {
+    Animated.timing(sheetAnim, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => {
+      setSelectedStore(null);
+    });
+  };
+
+  const sheetTranslateY = sheetAnim.interpolate({ inputRange: [0, 1], outputRange: [400, 0] });
+
+  const openNavigation = (lat: number, lng: number) => {
+    const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+    Linking.openURL(url).catch((e) => console.warn('Failed to open maps', e));
+  };
 
   return (
     <View style={styles.container}>
@@ -89,9 +137,26 @@ const MapScreen: React.FC<MapScreenProps> = ({ onOpenSettings }) => {
         </View>
       </View>
 
-      {/* Placeholder map content */}
-      <View style={styles.content}>
-        <Text style={styles.placeholder}>地圖內容（待實作）</Text>
+      {/* Native Map View */}
+      <View style={{ flex: 1 }}>
+        <MapView
+          provider={PROVIDER_GOOGLE}
+          style={{ flex: 1 }}
+          initialRegion={{
+            latitude: 25.033,
+            longitude: 121.5654,
+            latitudeDelta: 0.01,
+            longitudeDelta: 0.01,
+          }}>
+          {stores.map((s) => (
+            <Marker
+              key={s.id}
+              coordinate={s.coordinate}
+              pinColor={s.items.some((it: any) => it.available) ? 'green' : 'red'}
+              onPress={() => openSheet(s)}
+            />
+          ))}
+        </MapView>
       </View>
 
       {/* Filter Modal */}
@@ -183,6 +248,61 @@ const MapScreen: React.FC<MapScreenProps> = ({ onOpenSettings }) => {
           </View>
         </View>
       </Modal>
+
+      {/* Bottom sheet for selected store */}
+      {selectedStore && (
+        <Animated.View
+          style={[styles.sheetContainer, { transform: [{ translateY: sheetTranslateY }] }]}>
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>
+              {selectedStore.name} | ⭐{selectedStore.rating} | 距離 {selectedStore.distanceMeters}m
+            </Text>
+            <TouchableOpacity onPress={closeSheet}>
+              <MaterialIcons name="close" size={22} color="#333" />
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView style={styles.sheetBody}>
+            <Text style={{ fontWeight: '700', marginBottom: 8 }}>剩餘餐點：</Text>
+            {selectedStore.items.map((it: any) => (
+              <View key={it.id} style={styles.itemRow}>
+                <Text style={styles.itemName}>
+                  {it.available ? '🍞' : '🔴'} {it.name}
+                </Text>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={styles.itemPrice}>NT${it.price}</Text>
+                  <Text style={styles.itemOriginal}>原價 NT${it.original}</Text>
+                </View>
+              </View>
+            ))}
+          </ScrollView>
+
+          <View style={styles.sheetFooter}>
+            <TouchableOpacity
+              style={styles.detailsBtn}
+              onPress={() => {
+                const first = selectedStore.items[0];
+                if (first && typeof onViewProduct === 'function') {
+                  onViewProduct(first.id);
+                }
+                closeSheet();
+              }}>
+              <Text style={styles.detailsText}>查看詳情</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.navigateBtn}
+              onPress={() =>
+                openNavigation(
+                  selectedStore.coordinate.latitude,
+                  selectedStore.coordinate.longitude
+                )
+              }>
+              <Text style={styles.navigateText}>開啟導航</Text>
+            </TouchableOpacity>
+          </View>
+        </Animated.View>
+      )}
     </View>
   );
 };
@@ -222,8 +342,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  content: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  placeholder: { color: '#666' },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   modalContent: {
@@ -279,6 +397,58 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   confirmOkText: { color: '#fff', fontWeight: '700' },
+  sheetContainer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+    maxHeight: 400,
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+  },
+  sheetTitle: { fontSize: 16, fontWeight: '700' },
+  sheetBody: { maxHeight: 220, paddingHorizontal: 12, paddingVertical: 8 },
+  itemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f2f2f2',
+  },
+  itemName: { fontSize: 14 },
+  itemPrice: { fontSize: 14, fontWeight: '700' },
+  itemOriginal: { fontSize: 12, color: '#999' },
+  sheetFooter: { flexDirection: 'row', justifyContent: 'space-between', padding: 12 },
+  detailsBtn: {
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#0ea5a4',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  detailsText: { color: '#0ea5a4', fontWeight: '700' },
+  navigateBtn: {
+    backgroundColor: '#0ea5a4',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  navigateText: { color: '#fff', fontWeight: '700' },
 });
 
 export default MapScreen;

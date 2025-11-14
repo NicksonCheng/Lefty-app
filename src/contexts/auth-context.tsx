@@ -82,7 +82,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const persistToken = async (token: string | null) => {
-    console.log(token);
     setJwt(token);
     if (token) {
       try {

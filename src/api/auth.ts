@@ -3,14 +3,14 @@ import api from './client';
 
 export const authAPI = {
   // 登入
-  login: (email: string, password: string) => api.post('/login', { email, password }),
+  login: (email: string, password: string) => api.post('/auth/login', { email, password }),
 
   // 註冊
   register: (data: { name: string; email: string; password: string; role?: string }) =>
-    api.post('/register', data),
+    api.post('/auth/register', data),
 
   // 登出
-  logout: () => api.post('/logout'),
+  logout: () => api.post('/auth/logout'),
 
   // 刷新 token
   refreshToken: () => api.post('/auth/refresh'),

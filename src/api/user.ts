@@ -3,7 +3,7 @@ import api from './client';
 
 export const userAPI = {
   // 獲取使用者資訊
-  getProfile: () => api.get('/profile'),
+  getProfile: () => api.get('/user/profile'),
 
   // 更新使用者資訊
   updateProfile: (data: { name?: string; email?: string; role?: string }) =>

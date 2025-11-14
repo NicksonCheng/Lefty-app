@@ -11,17 +11,34 @@ type TabType = 'map' | 'product' | 'order';
 const HomeTabsScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('map');
   const [view, setView] = useState<'tabs' | 'settings'>('tabs');
+  const [selectedProduct, setSelectedProduct] = useState<string | null>(null);
 
   const renderScreen = () => {
     switch (activeTab) {
       case 'map':
-        return <MapScreen onOpenSettings={() => setView('settings')} />;
+        return (
+          <MapScreen
+            onOpenSettings={() => setView('settings')}
+            onViewProduct={(id: string) => {
+              setSelectedProduct(id);
+              setActiveTab('product');
+            }}
+          />
+        );
       case 'product':
-        return <ProductScreen />;
+        return <ProductScreen selectedProductId={selectedProduct ?? undefined} />;
       case 'order':
         return <OrderScreen />;
       default:
-        return <MapScreen onOpenSettings={() => setView('settings')} />;
+        return (
+          <MapScreen
+            onOpenSettings={() => setView('settings')}
+            onViewProduct={(id: string) => {
+              setSelectedProduct(id);
+              setActiveTab('product');
+            }}
+          />
+        );
     }
   };
 
