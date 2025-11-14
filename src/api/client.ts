@@ -29,7 +29,7 @@ api.interceptors.request.use(async (config) => {
       console.warn('SecureStore error', e);
     }
   }
-
+  console.log(config);
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }

@@ -7,10 +7,7 @@ export const authAPI = {
 
   // 註冊
   register: (data: { name: string; email: string; password: string; role?: string }) =>
-    api.post('/auth/register', data),
-
-  // 獲取當前使用者
-  getMe: () => api.get('/profile'),
+    api.post('/register', data),
 
   // 登出
   logout: () => api.post('/logout'),

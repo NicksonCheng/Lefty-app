@@ -67,7 +67,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setJwt(token);
           try {
             const resp = await userAPI.getProfile();
-            console.log(resp.data);
             setUser(resp.data || null);
           } catch (e) {
             console.warn('Failed to fetch user info', e);
@@ -83,6 +82,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const persistToken = async (token: string | null) => {
+    console.log(token);
     setJwt(token);
     if (token) {
       try {
@@ -96,8 +96,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     } else {
       try {
-        await SecureStore.deleteItemAsync(JWT_KEY);
-        localStorage.removeItem(JWT_KEY);
+        if (await isSecureStoreAvailable()) await SecureStore.deleteItemAsync(JWT_KEY);
+        else localStorage.removeItem(JWT_KEY);
       } catch (e) {
         console.warn('Error deleting token', e);
       }
