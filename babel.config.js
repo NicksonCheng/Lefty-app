@@ -1,9 +1,9 @@
 module.exports = function (api) {
   api.cache(true);
-  const plugins = ['nativewind/babel', 'react-native-worklets/plugin'];
+  const plugins = ['react-native-worklets/plugin'];
 
   return {
-    presets: [['babel-preset-expo', { jsxImportSource: 'nativewind' }]],
+    presets: [['babel-preset-expo', { jsxImportSource: 'nativewind' }, 'nativewind/babel']],
     plugins,
   };
 };

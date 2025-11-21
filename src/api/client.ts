@@ -3,7 +3,7 @@ import Axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || 'https://2e5ebb3d5f8b.ngrok-free.app';
+const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || 'http://localhost';
 const JWT_KEY = 'user_jwt';
 
 // 建立 Axios 實例

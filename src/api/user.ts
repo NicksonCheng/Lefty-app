@@ -5,6 +5,7 @@ export const userAPI = {
   // 獲取使用者資訊
   getProfile: () => api.get('/user/profile'),
 
+  getNearByMeal: () => api.get('/user/nearby'),
   // 更新使用者資訊
   updateProfile: (data: { name?: string; email?: string; role?: string }) =>
     api.patch('/user/profile', data),
