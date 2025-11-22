@@ -28,8 +28,17 @@ const Login: React.FC = () => {
     }
   };
 
+  const handleRegisterSuccess = (role: 'user' | 'merchant') => {
+    // After successful registration and auto-login, App.tsx will handle navigation
+  };
+
   if (isRegister) {
-    return <Register onBackToLogin={() => setIsRegister(false)} />;
+    return (
+      <Register
+        onBackToLogin={() => setIsRegister(false)}
+        onRegisterSuccess={handleRegisterSuccess}
+      />
+    );
   }
 
   return (
@@ -88,11 +97,7 @@ const Login: React.FC = () => {
 };
 
 function AppleAuthenticationAvailable() {
-  try {
-    return true; // Apple auth is available on iOS
-  } catch (e) {
-    return false;
-  }
+  return true; // Apple auth is available on iOS
 }
 
 const styles = StyleSheet.create({

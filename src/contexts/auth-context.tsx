@@ -9,7 +9,13 @@ import { userAPI } from '@/api';
 // JWT Key for storage
 const JWT_KEY = 'user_jwt';
 
-type User = { email?: string; name?: string; role?: string } | null;
+type User = {
+  id?: number;
+  email?: string;
+  name?: string;
+  role?: string;
+  merchant_id?: number;
+} | null;
 
 type AuthContextType = {
   user: User;
@@ -21,10 +27,12 @@ type AuthContextType = {
     email: string;
     password: string;
     role?: string;
-  }) => Promise<void>;
+  }) => Promise<any>;
   signOut: () => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signInWithApple: () => Promise<void>;
+  setUser: (user: User) => void;
+  updateMerchantId: (merchantId: number) => void;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -134,10 +142,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoading(true);
     try {
       const resp = await authAPI.register({ name, email, password, role });
-      const token = resp.data?.token;
-      if (!token) throw new Error('No token from register');
-      await persistToken(token);
-      setUser(resp.data?.user || { name, email, role });
+      // Backend returns { message, user_id } on successful registration
+      // No token is returned, so we don't persist or set user here
+      // The caller should handle the response and call signIn if needed
+      return resp.data;
     } catch (err) {
       console.error('Sign up error:', err);
       throw err;
@@ -192,6 +200,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const updateMerchantId = (merchantId: number) => {
+    if (user) {
+      setUser({ ...user, merchant_id: merchantId });
+    }
+  };
+
   const value: AuthContextType = {
     user,
     jwt,
@@ -201,6 +215,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     signOut,
     signInWithGoogle,
     signInWithApple,
+    setUser,
+    updateMerchantId,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

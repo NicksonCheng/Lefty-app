@@ -6,29 +6,50 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   StyleSheet,
+  Modal,
 } from 'react-native';
 import { useAuth } from '@/contexts/auth-context';
 
 interface RegisterProps {
   onBackToLogin?: () => void;
+  onRegisterSuccess?: (role: 'user' | 'merchant') => void;
 }
 
-const Register: React.FC<RegisterProps> = ({ onBackToLogin }) => {
-  const { signUp, signInWithGoogle, signInWithApple, loading } = useAuth();
+const Register: React.FC<RegisterProps> = ({ onBackToLogin, onRegisterSuccess }) => {
+  const { signUp, signIn, signInWithGoogle, signInWithApple, loading } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<'user' | 'merchant'>('user');
   const [busy, setBusy] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [showErrorModal, setShowErrorModal] = useState(false);
 
   const handleRegister = async () => {
     setBusy(true);
     try {
-      await signUp({ name, email, password, role });
-    } catch (e: any) {
-      console.warn('Register error', e?.message || e);
+      const result = await signUp({ name, email, password, role });
+      if (result?.user_id) {
+        // Registration successful, immediately sign in
+        await signIn(email, password);
+        // Show success modal
+        setShowSuccessModal(true);
+      } else {
+        // No user_id returned, consider it a failure
+        setShowErrorModal(true);
+      }
+    } catch {
+      setShowErrorModal(true);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleSuccessConfirm = async () => {
+    setShowSuccessModal(false);
+    // User is already logged in, just call the success callback
+    if (onRegisterSuccess) {
+      onRegisterSuccess(role);
     }
   };
 
@@ -96,6 +117,32 @@ const Register: React.FC<RegisterProps> = ({ onBackToLogin }) => {
           <Text style={styles.buttonText}>Apple</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Success Modal */}
+      <Modal visible={showSuccessModal} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>註冊成功</Text>
+            <Text style={styles.modalMessage}>您的帳號已成功建立</Text>
+            <TouchableOpacity style={styles.modalButton} onPress={handleSuccessConfirm}>
+              <Text style={styles.modalButtonText}>確定</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Error Modal */}
+      <Modal visible={showErrorModal} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>註冊失敗</Text>
+            <Text style={styles.modalMessage}>註冊時發生錯誤，請稍後再試</Text>
+            <TouchableOpacity style={styles.modalButton} onPress={() => setShowErrorModal(false)}>
+              <Text style={styles.modalButtonText}>確定</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -126,6 +173,45 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
   roleSelected: { backgroundColor: '#e6fffa', borderColor: '#0ea5a4' },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 24,
+    width: '80%',
+    maxWidth: 400,
+    alignItems: 'center',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    marginBottom: 12,
+    color: '#333',
+  },
+  modalMessage: {
+    fontSize: 16,
+    color: '#666',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  modalButton: {
+    backgroundColor: '#0ea5a4',
+    paddingVertical: 12,
+    paddingHorizontal: 32,
+    borderRadius: 8,
+    minWidth: 100,
+    alignItems: 'center',
+  },
+  modalButtonText: {
+    color: '#fff',
+    fontWeight: '600',
+    fontSize: 16,
+  },
 });
 
 export default Register;
