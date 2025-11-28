@@ -5,7 +5,15 @@ export const userAPI = {
   // 獲取使用者資訊
   getProfile: () => api.get('/user/profile'),
 
-  getNearByMeal: () => api.get('/user/nearby'),
+  getNearByMeal: (lat: number, lng: number, radius?: number, limit?: number) =>
+    api.get('/user/nearby', {
+      params: {
+        lat,
+        lng,
+        radius: radius || 3000,
+        limit: limit || 50,
+      },
+    }),
   // 更新使用者資訊
   updateProfile: (data: { name?: string; email?: string; role?: string }) =>
     api.patch('/user/profile', data),

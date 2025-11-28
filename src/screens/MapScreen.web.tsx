@@ -1,5 +1,5 @@
 // src/screens/MapScreen.web.tsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { MaterialIcons, Entypo } from '@expo/vector-icons';
 import { useAuth } from '../contexts/auth-context';
+import { userAPI } from '../api/user';
 import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -166,45 +167,72 @@ const MapScreen: React.FC<MapScreenProps> = ({ onOpenSettings, onViewProduct }) 
   const [selectedDistance, setSelectedDistance] = useState<number>(3);
   const [selectedStore, setSelectedStore] = useState<any | null>(null);
   const [currentLocation, setCurrentLocation] = useState<L.LatLng | null>(null);
+  const [stores, setStores] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
   const sheetAnim = useState(new Animated.Value(0))[0];
 
   const { signOut } = useAuth();
 
-  // === 樣板資料 ===
-  const stores = [
-    {
-      id: 's1',
-      name: '幸福麵包店',
-      rating: 4.5,
-      distanceMeters: 350,
-      coordinate: { latitude: 25.033, longitude: 121.5654 },
-      items: [
-        { id: 'p1', name: '綜合麵包袋', price: 50, original: 120, available: true },
-        { id: 'p2', name: '便當組合', price: 60, original: 130, available: true },
-      ],
+  // === 獲取附近店家 ===
+  const fetchNearbyStores = useCallback(
+    async (lat: number, lng: number) => {
+      try {
+        setLoading(true);
+        const response = await userAPI.getNearByMeal(lat, lng, selectedDistance * 1000, 50);
+        if (response.data.success && response.data.data) {
+          // 轉換 API 資料格式為前端需要的格式
+          const formattedStores = response.data.data.map((merchant: any) => ({
+            id: `m${merchant.merchant_id}`,
+            name: merchant.store_name,
+            rating: 4.5, // TODO: 未來從 API 獲取
+            distanceMeters: Math.round(merchant.distance_meters),
+            coordinate: {
+              latitude: merchant.lat,
+              longitude: merchant.lng,
+            },
+            items: merchant.mealboxes.map((box: any) => ({
+              id: `mb${box.id}`,
+              name: box.name,
+              price: box.discount_price,
+              original: box.original_price,
+              available: box.quantity > 0,
+              quantity: box.quantity,
+              pickup_time: box.pickup_time,
+            })),
+          }));
+          setStores(formattedStores);
+        }
+      } catch (error) {
+        console.error('獲取附近店家失敗:', error);
+      } finally {
+        setLoading(false);
+      }
     },
-    {
-      id: 's2',
-      name: '小吃攤',
-      rating: 4.1,
-      distanceMeters: 420,
-      coordinate: { latitude: 25.0325, longitude: 121.567 },
-      items: [{ id: 'p3', name: '手工甜點', price: 40, original: 90, available: false }],
-    },
-  ];
+    [selectedDistance]
+  );
 
   // === 取得定位 ===
   useEffect(() => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          setCurrentLocation(L.latLng(pos.coords.latitude, pos.coords.longitude));
+          const location = L.latLng(pos.coords.latitude, pos.coords.longitude);
+          setCurrentLocation(location);
+          // 獲取附近店家
+          fetchNearbyStores(pos.coords.latitude, pos.coords.longitude);
         },
         (err) => console.warn('定位失敗', err),
         { enableHighAccuracy: true }
       );
     }
-  }, []);
+  }, [fetchNearbyStores]);
+
+  // === 當距離篩選改變時重新獲取 ===
+  useEffect(() => {
+    if (currentLocation) {
+      fetchNearbyStores(currentLocation.lat, currentLocation.lng);
+    }
+  }, [currentLocation, fetchNearbyStores]);
 
   // === Bottom Sheet 動畫 ===
   const openSheet = (store: any) => {
@@ -293,6 +321,22 @@ const MapScreen: React.FC<MapScreenProps> = ({ onOpenSettings, onViewProduct }) 
 
       {/* Leaflet Map + 內部組件 */}
       <View className={classNames.mapContainer}>
+        {loading && (
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              backgroundColor: 'rgba(255,255,255,0.8)',
+              zIndex: 1000,
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}>
+            <Text style={{ fontSize: 16, color: '#666' }}>載入中...</Text>
+          </View>
+        )}
         <MapContainer center={center} zoom={16} style={{ width: '100%', height: '100%' }}>
           <TileLayer
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

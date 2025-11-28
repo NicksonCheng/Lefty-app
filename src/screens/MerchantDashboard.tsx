@@ -10,8 +10,10 @@ import {
   Alert,
   RefreshControl,
   Image,
+  Modal,
 } from 'react-native';
 import { merchantAPI } from '../api/merchant';
+import { useAuth } from '../contexts/auth-context';
 import { Entypo, MaterialIcons } from '@expo/vector-icons';
 
 interface Mealbox {
@@ -41,9 +43,11 @@ const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
   onAddProduct,
   onEditProduct,
 }) => {
+  const { signOut } = useAuth();
   const [mealboxes, setMealboxes] = useState<Mealbox[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   const fetchMealboxes = useCallback(async () => {
     try {
@@ -73,6 +77,15 @@ const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
     return Math.round(((original - discount) / original) * 100);
   };
 
+  const handleLogout = async () => {
+    try {
+      await signOut();
+    } catch (error) {
+      console.error('Logout error:', error);
+      Alert.alert('錯誤', '登出失敗');
+    }
+  };
+
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
@@ -87,9 +100,14 @@ const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>商品管理</Text>
-        <TouchableOpacity style={styles.addButton} onPress={onAddProduct}>
-          <Entypo name="plus" size={24} color="#fff" />
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          <TouchableOpacity style={styles.addButton} onPress={onAddProduct}>
+            <Entypo name="plus" size={24} color="#fff" />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.logoutButton} onPress={() => setShowLogoutConfirm(true)}>
+            <MaterialIcons name="logout" size={24} color="#fff" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Stats */}
@@ -183,6 +201,30 @@ const MerchantDashboard: React.FC<MerchantDashboardProps> = ({
           ))
         )}
       </ScrollView>
+
+      {/* Logout Confirmation Modal */}
+      <Modal transparent visible={showLogoutConfirm} animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.confirmBox}>
+            <Text style={styles.confirmTitle}>確定要登出嗎？</Text>
+            <View style={styles.confirmRow}>
+              <TouchableOpacity
+                style={styles.confirmCancel}
+                onPress={() => setShowLogoutConfirm(false)}>
+                <Text style={styles.confirmCancelText}>取消</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.confirmOk}
+                onPress={() => {
+                  setShowLogoutConfirm(false);
+                  handleLogout();
+                }}>
+                <Text style={styles.confirmOkText}>確定</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -216,7 +258,19 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#fff',
   },
+  headerActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
   addButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  logoutButton: {
     width: 44,
     height: 44,
     borderRadius: 22,
@@ -374,6 +428,55 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingLeft: 8,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  confirmBox: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 24,
+    width: '100%',
+    maxWidth: 320,
+  },
+  confirmTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333',
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  confirmRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  confirmCancel: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 8,
+    backgroundColor: '#f5f5f5',
+    alignItems: 'center',
+  },
+  confirmCancelText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#666',
+  },
+  confirmOk: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 8,
+    backgroundColor: '#FF6B6B',
+    alignItems: 'center',
+  },
+  confirmOkText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#fff',
   },
 });
 
