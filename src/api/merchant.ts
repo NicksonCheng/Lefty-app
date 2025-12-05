@@ -18,7 +18,15 @@ export const merchantAPI = {
   // 獲取商家的所有商品
   getMealboxes: (merchantId: number) => api.get(`/merchants/mealboxes/${merchantId}`),
 
-  // 新增商品
+  // 獲取 S3 Presigned URL 用於前端上傳圖片
+  getPresignedUrl: (merchantId: number, mealboxId: string = '0', fileName: string = 'image.jpg') =>
+    api.post('/merchants/presigned-url', {
+      merchant_id: merchantId,
+      mealbox_id: mealboxId,
+      file_name: fileName,
+    }),
+
+  // 新增商品（img_url 由前端上傳到 S3，現在使用公開 bucket）
   createMealboxes: (data: { merchant_id: number; products: any[] }) =>
     api.post('/merchants/mealboxes', data),
 

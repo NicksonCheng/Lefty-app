@@ -9,9 +9,19 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  Modal,
+  Image,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { merchantAPI } from '../api/merchant';
+import { uploadImageToS3 } from '../services/s3.service';
+
+interface SelectedImage {
+  uri: string;
+  type: string;
+  name: string;
+}
 
 interface Product {
   id?: number;
@@ -43,7 +53,12 @@ const ProductForm: React.FC<ProductFormProps> = ({ merchantId, product, onSucces
     pickup_time_end: '',
     img_url: '',
   });
+
+  const [selectedImage, setSelectedImage] = useState<SelectedImage | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [modalType, setModalType] = useState<'success' | 'error'>('success');
+  const [modalMessage, setModalMessage] = useState('');
 
   useEffect(() => {
     if (product) {
@@ -63,6 +78,36 @@ const ProductForm: React.FC<ProductFormProps> = ({ merchantId, product, onSucces
 
   const handleChange = (field: keyof Product, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const pickImage = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [4, 3],
+      quality: 0.8,
+    });
+
+    if (!result.canceled) {
+      const asset = result.assets[0];
+      const fileName = asset.fileName || `image-${Date.now()}.jpg`;
+      setSelectedImage({
+        uri: asset.uri,
+        type: asset.type || 'image/jpeg',
+        name: fileName,
+      });
+    }
+  };
+
+  const removeImage = () => {
+    setSelectedImage(null);
+  };
+
+  const handleModalConfirm = () => {
+    setModalVisible(false);
+    if (modalType === 'success' && onSuccess) {
+      onSuccess();
+    }
   };
 
   const validateForm = () => {
@@ -98,6 +143,14 @@ const ProductForm: React.FC<ProductFormProps> = ({ merchantId, product, onSucces
       Alert.alert('錯誤', '請輸入取貨結束時間');
       return false;
     }
+
+    if (!selectedImage && !formData.img_url && !product?.id) {
+      setModalType('error');
+      setModalMessage('請選擇商品圖片');
+      setModalVisible(true);
+      return false;
+    }
+
     return true;
   };
 
@@ -115,40 +168,55 @@ const ProductForm: React.FC<ProductFormProps> = ({ merchantId, product, onSucces
         quantity: parseInt(formData.quantity),
         pickup_time_start: formData.pickup_time_start,
         pickup_time_end: formData.pickup_time_end,
-        img_url: formData.img_url || null,
+        img_url: formData.img_url,
       };
 
       let response;
       if (product?.id) {
         // Update existing product
+        console.log('Updating product:', productData);
         response = await merchantAPI.updateMealboxes({
           merchant_id: merchantId,
           products: [productData],
         });
       } else {
-        // Create new product
+        // Create new product with image upload
+        if (selectedImage) {
+          try {
+            console.log('Starting image upload to S3...');
+            // Upload image directly to S3 from frontend
+            const imageUrl = await uploadImageToS3(selectedImage, merchantId);
+            console.log('Image uploaded successfully, URL:', imageUrl);
+            productData.img_url = imageUrl;
+          } catch (error: any) {
+            console.error('Image upload error:', error);
+            setIsSubmitting(false);
+            setModalType('error');
+            setModalMessage(`圖片上傳失敗：${error.message || '請重試'}`);
+            setModalVisible(true);
+            return;
+          }
+        }
+
+        console.log('Creating product with data:', productData);
         response = await merchantAPI.createMealboxes({
           merchant_id: merchantId,
           products: [productData],
         });
       }
 
-      if (response.data?.success) {
-        Alert.alert('成功', product?.id ? '商品已更新' : '商品已新增', [
-          {
-            text: '確定',
-            onPress: () => onSuccess?.(),
-          },
-        ]);
-      } else {
-        Alert.alert('錯誤', response.data?.message || '操作失敗');
-      }
-    } catch (error: any) {
-      console.error('Submit product error:', error);
-      const errorMsg = error.response?.data?.message || '操作失敗，請稍後再試';
-      Alert.alert('錯誤', errorMsg);
-    } finally {
+      console.log('Product operation response:', response);
+
+      setModalType('success');
+      setModalMessage(product?.id ? '商品更新成功' : '商品新增成功');
+      setModalVisible(true);
       setIsSubmitting(false);
+    } catch (error: any) {
+      console.error('Submission error:', error);
+      setIsSubmitting(false);
+      setModalType('error');
+      setModalMessage(error.response?.data?.message || error.message || '操作失敗，請重試');
+      setModalVisible(true);
     }
   };
 
@@ -164,6 +232,34 @@ const ProductForm: React.FC<ProductFormProps> = ({ merchantId, product, onSucces
       </View>
 
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+        {/* Image Section */}
+        <View style={styles.imageSection}>
+          <Text style={styles.label}>商品圖片</Text>
+          {selectedImage ? (
+            <View style={styles.imagePreviewContainer}>
+              <Image source={{ uri: selectedImage.uri }} style={styles.imagePreview} />
+              <TouchableOpacity style={styles.removeImageBtn} onPress={removeImage}>
+                <MaterialIcons name="close" size={20} color="white" />
+              </TouchableOpacity>
+            </View>
+          ) : formData.img_url ? (
+            <View style={styles.imagePreviewContainer}>
+              <Image source={{ uri: formData.img_url }} style={styles.imagePreview} />
+            </View>
+          ) : (
+            <TouchableOpacity style={styles.imagePlaceholder} onPress={pickImage}>
+              <MaterialIcons name="image" size={40} color="#999" />
+              <Text style={styles.placeholderText}>點擊選擇圖片</Text>
+            </TouchableOpacity>
+          )}
+          {!selectedImage && !formData.img_url && (
+            <TouchableOpacity style={styles.pickButton} onPress={pickImage}>
+              <MaterialIcons name="add-a-photo" size={20} color="white" />
+              <Text style={styles.pickButtonText}>選擇圖片</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
         {/* Name */}
         <View style={styles.formGroup}>
           <Text style={styles.label}>
@@ -270,18 +366,6 @@ const ProductForm: React.FC<ProductFormProps> = ({ merchantId, product, onSucces
           </View>
         </View>
 
-        {/* Image URL */}
-        <View style={styles.formGroup}>
-          <Text style={styles.label}>圖片網址</Text>
-          <TextInput
-            style={styles.input}
-            value={formData.img_url}
-            onChangeText={(value) => handleChange('img_url', value)}
-            placeholder="https://example.com/image.jpg"
-            placeholderTextColor="#999"
-          />
-        </View>
-
         {/* Submit Button */}
         <TouchableOpacity
           style={[styles.submitButton, isSubmitting && styles.submitButtonDisabled]}
@@ -294,6 +378,40 @@ const ProductForm: React.FC<ProductFormProps> = ({ merchantId, product, onSucces
           )}
         </TouchableOpacity>
       </ScrollView>
+
+      {/* Success/Error Modal */}
+      <Modal
+        visible={modalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => !isSubmitting && setModalVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View
+              style={[
+                styles.modalIconContainer,
+                modalType === 'success' ? styles.successIconContainer : styles.errorIconContainer,
+              ]}>
+              <MaterialIcons
+                name={modalType === 'success' ? 'check-circle' : 'error'}
+                size={60}
+                color="white"
+              />
+            </View>
+            <Text style={styles.modalTitle}>{modalType === 'success' ? '成功' : '失敗'}</Text>
+            <Text style={styles.modalMessage}>{modalMessage}</Text>
+            <TouchableOpacity
+              style={[
+                styles.modalButton,
+                modalType === 'success' ? styles.successButton : styles.errorButton,
+              ]}
+              onPress={handleModalConfirm}
+              disabled={isSubmitting}>
+              <Text style={styles.modalButtonText}>確認</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -376,6 +494,118 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 18,
     fontWeight: '600',
+  },
+
+  // Image styles
+  imageSection: {
+    marginBottom: 20,
+  },
+  imagePlaceholder: {
+    borderWidth: 2,
+    borderColor: '#ddd',
+    borderStyle: 'dashed',
+    borderRadius: 8,
+    paddingVertical: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fafafa',
+  },
+  placeholderText: {
+    marginTop: 8,
+    fontSize: 14,
+    color: '#999',
+  },
+  imagePreviewContainer: {
+    position: 'relative',
+    marginBottom: 10,
+  },
+  imagePreview: {
+    width: '100%',
+    height: 200,
+    borderRadius: 8,
+  },
+  removeImageBtn: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    borderRadius: 20,
+    padding: 8,
+  },
+  pickButton: {
+    backgroundColor: '#2196F3',
+    flexDirection: 'row',
+    paddingVertical: 10,
+    paddingHorizontal: 15,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  pickButtonText: {
+    color: 'white',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+
+  // Modal styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    backgroundColor: 'white',
+    borderRadius: 12,
+    padding: 20,
+    alignItems: 'center',
+    width: '80%',
+    maxWidth: 300,
+  },
+  modalIconContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 15,
+  },
+  successIconContainer: {
+    backgroundColor: '#4CAF50',
+  },
+  errorIconContainer: {
+    backgroundColor: '#f44336',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 8,
+    color: '#333',
+  },
+  modalMessage: {
+    fontSize: 14,
+    color: '#666',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  modalButton: {
+    paddingVertical: 10,
+    paddingHorizontal: 30,
+    borderRadius: 8,
+    minWidth: 100,
+  },
+  successButton: {
+    backgroundColor: '#4CAF50',
+  },
+  errorButton: {
+    backgroundColor: '#f44336',
+  },
+  modalButtonText: {
+    color: 'white',
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
   },
 });
 

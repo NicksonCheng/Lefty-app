@@ -33,6 +33,14 @@ api.interceptors.request.use(async (config) => {
     config.headers.Authorization = `Bearer ${token}`;
   }
 
+  // Log request details
+  console.log('Request:', {
+    method: config.method?.toUpperCase(),
+    url: `${config.baseURL}${config.url}`,
+    hasAuth: !!token,
+    headers: config.headers,
+  });
+
   return config;
 });
 
