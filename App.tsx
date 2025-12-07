@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import './global.css';
 import React, { useState } from 'react';
 import { AuthProvider, useAuth } from '@/contexts/auth-context';
+import SplashScreen from '@/screens/SplashScreen';
 import Login from '@/screens/Login';
 import HomeTabsScreen from '@/screens/HomeTabsScreen';
 import SetUpMerchant from '@/screens/SetUpMerchant';
@@ -10,6 +11,7 @@ import ProductForm from '@/screens/ProductForm';
 
 const AppContent: React.FC = () => {
   const { user, loading, updateMerchantId } = useAuth();
+  const [showSplash, setShowSplash] = useState(true);
   const [currentScreen, setCurrentScreen] = useState<'setup' | 'dashboard' | 'add' | 'edit'>(
     'dashboard'
   );
@@ -18,6 +20,11 @@ const AppContent: React.FC = () => {
   // Show loading screen while checking auth
   if (loading) {
     return null;
+  }
+
+  // Show splash screen first
+  if (showSplash) {
+    return <SplashScreen onEnter={() => setShowSplash(false)} />;
   }
 
   // Show login if no user

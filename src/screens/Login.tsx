@@ -6,7 +6,13 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   StyleSheet,
+  SafeAreaView,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useAuth } from '@/contexts/auth-context';
 import Register from './Register';
 
@@ -16,6 +22,7 @@ const Login: React.FC = () => {
   const [password, setPassword] = useState('111111');
   const [busy, setBusy] = useState(false);
   const [isRegister, setIsRegister] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleLogin = async () => {
     setBusy(true);
@@ -42,57 +49,135 @@ const Login: React.FC = () => {
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>登入到 SaveEats</Text>
-      <TextInput
-        value={email}
-        onChangeText={setEmail}
-        placeholder="電子郵件"
-        keyboardType="email-address"
-        autoCapitalize="none"
-        style={styles.input}
-      />
-      <TextInput
-        value={password}
-        onChangeText={setPassword}
-        placeholder="密碼"
-        secureTextEntry
-        style={styles.input}
-      />
+    <SafeAreaView style={styles.container}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          {/* Top Gradient Section */}
+          <LinearGradient
+            colors={['#22c55e', '#84cc16']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.headerGradient}>
+            <View style={styles.logoContainer}>
+              <MaterialIcons name="volunteer-activism" size={60} color="#fff" />
+            </View>
+            <Text style={styles.appTitle}>友善餐盒</Text>
+            <Text style={styles.appSubtitle}>登入你的帳號</Text>
+          </LinearGradient>
 
-      <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={busy || loading}>
-        {busy || loading ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <Text style={styles.buttonText}>登入</Text>
-        )}
-      </TouchableOpacity>
+          {/* Form Section */}
+          <View style={styles.formSection}>
+            {/* Email Input */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>電子郵件</Text>
+              <View style={styles.inputWrapper}>
+                <MaterialIcons
+                  name="email"
+                  size={20}
+                  color="#22c55e"
+                  style={styles.inputIcon}
+                />
+                <TextInput
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="輸入你的電子郵件"
+                  placeholderTextColor="#999"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  style={styles.input}
+                />
+              </View>
+            </View>
 
-      <Text style={styles.or}>或使用</Text>
+            {/* Password Input */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>密碼</Text>
+              <View style={styles.inputWrapper}>
+                <MaterialIcons
+                  name="lock"
+                  size={20}
+                  color="#22c55e"
+                  style={styles.inputIcon}
+                />
+                <TextInput
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="輸入密碼"
+                  placeholderTextColor="#999"
+                  secureTextEntry={!showPassword}
+                  style={[styles.input, { flex: 1 }]}
+                />
+                <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                  <MaterialIcons
+                    name={showPassword ? 'visibility' : 'visibility-off'}
+                    size={20}
+                    color="#22c55e"
+                  />
+                </TouchableOpacity>
+              </View>
+            </View>
 
-      <View style={styles.socialRow}>
-        <TouchableOpacity
-          style={[styles.btnSocial, { backgroundColor: '#DB4437' }]}
-          onPress={() => signInWithGoogle()}>
-          <Text style={styles.buttonText}>Google</Text>
-        </TouchableOpacity>
+            {/* Forgot Password */}
+            <TouchableOpacity style={styles.forgotPasswordContainer}>
+              <Text style={styles.forgotPasswordText}>忘記密碼？</Text>
+            </TouchableOpacity>
 
-        {AppleAuthenticationAvailable() && (
-          <TouchableOpacity
-            style={[styles.btnSocial, { backgroundColor: '#000' }]}
-            onPress={() => signInWithApple()}>
-            <Text style={styles.buttonText}>Apple</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+            {/* Login Button */}
+            <TouchableOpacity
+              style={[styles.loginButton, (busy || loading) && styles.loginButtonDisabled]}
+              onPress={handleLogin}
+              disabled={busy || loading}>
+              {busy || loading ? (
+                <ActivityIndicator color="#fff" size="small" />
+              ) : (
+                <>
+                  <Text style={styles.loginButtonText}>登入</Text>
+                  <MaterialIcons name="arrow-forward" size={20} color="#fff" />
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
 
-      <View style={styles.footer}>
-        <Text style={styles.footerText}>還沒有帳戶？ </Text>
-        <TouchableOpacity onPress={() => setIsRegister(true)}>
-          <Text style={styles.linkText}>前往註冊</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+          {/* Divider */}
+          <View style={styles.dividerContainer}>
+            <View style={styles.divider} />
+            <Text style={styles.dividerText}>或使用社群帳號登入</Text>
+            <View style={styles.divider} />
+          </View>
+
+          {/* Social Buttons */}
+          <View style={styles.socialSection}>
+            <TouchableOpacity
+              style={styles.socialButton}
+              onPress={() => signInWithGoogle()}
+              disabled={loading}>
+              <MaterialIcons name="g-translate" size={24} color="#DB4437" />
+              <Text style={styles.socialButtonText}>Google</Text>
+            </TouchableOpacity>
+
+            {AppleAuthenticationAvailable() && (
+              <TouchableOpacity
+                style={styles.socialButton}
+                onPress={() => signInWithApple()}
+                disabled={loading}>
+                <MaterialIcons name="apple" size={24} color="#000" />
+                <Text style={styles.socialButtonText}>Apple</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Footer */}
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>還沒有帳戶？</Text>
+            <TouchableOpacity onPress={() => setIsRegister(true)}>
+              <Text style={styles.signUpLink}>前往註冊</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
@@ -101,17 +186,173 @@ function AppleAuthenticationAvailable() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, justifyContent: 'center' },
-  title: { fontSize: 22, fontWeight: '600', marginBottom: 16, textAlign: 'center' },
-  input: { borderWidth: 1, borderColor: '#ddd', padding: 12, borderRadius: 8, marginBottom: 12 },
-  button: { backgroundColor: '#0ea5a4', padding: 14, borderRadius: 8, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '600' },
-  or: { textAlign: 'center', marginVertical: 12, color: '#666' },
-  socialRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  btnSocial: { flex: 1, padding: 12, borderRadius: 8, alignItems: 'center', marginHorizontal: 4 },
-  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 16 },
-  footerText: { color: '#666' },
-  linkText: { color: '#0ea5a4', fontWeight: '600' },
+  container: {
+    flex: 1,
+    backgroundColor: '#fff',
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+
+  // Header Section
+  headerGradient: {
+    paddingVertical: 40,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+  },
+  logoContainer: {
+    width: 80,
+    height: 80,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 20,
+    borderWidth: 2,
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+  },
+  appTitle: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#fff',
+    marginBottom: 4,
+  },
+  appSubtitle: {
+    fontSize: 14,
+    color: 'rgba(255, 255, 255, 0.9)',
+    fontWeight: '500',
+  },
+
+  // Form Section
+  formSection: {
+    paddingHorizontal: 20,
+    paddingVertical: 30,
+  },
+  inputGroup: {
+    marginBottom: 20,
+  },
+  label: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 8,
+  },
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#e5e7eb',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    backgroundColor: '#f9fafb',
+  },
+  inputIcon: {
+    marginRight: 8,
+  },
+  input: {
+    flex: 1,
+    paddingVertical: 14,
+    fontSize: 16,
+    color: '#333',
+  },
+
+  // Forgot Password
+  forgotPasswordContainer: {
+    alignItems: 'flex-end',
+    marginBottom: 24,
+  },
+  forgotPasswordText: {
+    color: '#22c55e',
+    fontWeight: '600',
+    fontSize: 14,
+  },
+
+  // Login Button
+  loginButton: {
+    backgroundColor: '#22c55e',
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    shadowColor: '#22c55e',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  loginButtonDisabled: {
+    backgroundColor: '#ccc',
+    shadowColor: '#ccc',
+  },
+  loginButtonText: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 16,
+  },
+
+  // Divider
+  dividerContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    marginVertical: 24,
+  },
+  divider: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#e5e7eb',
+  },
+  dividerText: {
+    marginHorizontal: 12,
+    color: '#999',
+    fontSize: 13,
+    fontWeight: '500',
+  },
+
+  // Social Section
+  socialSection: {
+    flexDirection: 'row',
+    gap: 12,
+    paddingHorizontal: 20,
+    marginBottom: 24,
+  },
+  socialButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#e5e7eb',
+    borderRadius: 12,
+    paddingVertical: 12,
+    backgroundColor: '#f9fafb',
+    gap: 8,
+  },
+  socialButtonText: {
+    fontWeight: '600',
+    fontSize: 14,
+    color: '#333',
+  },
+
+  // Footer
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingBottom: 30,
+  },
+  footerText: {
+    color: '#666',
+    fontSize: 14,
+  },
+  signUpLink: {
+    color: '#22c55e',
+    fontWeight: '700',
+    fontSize: 14,
+    marginLeft: 4,
+  },
 });
 
 export default Login;

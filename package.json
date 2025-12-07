@@ -1,5 +1,5 @@
 {
-  "name": "my-expo-app",
+  "name": "lefty-app",
   "version": "1.0.0",
   "scripts": {
     "android": "expo start --android",
@@ -16,6 +16,8 @@
     "expo": "^54.0.0",
     "expo-apple-authentication": "^8.0.7",
     "expo-auth-session": "^7.0.8",
+    "expo-image-picker": "~17.0.9",
+    "expo-linear-gradient": "~15.0.8",
     "expo-location": "~19.0.7",
     "expo-secure-store": "~15.0.7",
     "expo-status-bar": "~3.0.8",
