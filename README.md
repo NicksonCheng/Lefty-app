@@ -1,4 +1,4 @@
-# Lefty - Frontend (Expo React Native)
+# Lefty – Surplus Food Marketplace
 
 A mobile application that connects users with restaurants to rescue surplus food at discounted prices, reducing food waste while saving money.
 
